@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AARCS System (Improved)</title>
+<style>
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #f5f7fa;
+    margin: 0;
+    padding: 20px;
+  }
+  .container { max-width: 1200px; margin: auto; }
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.08);
+    padding: 25px;
+    margin-bottom: 25px;
+    transition: transform 0.2s;
+  }
+  .card:hover { transform: translateY(-3px); }
+  .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 28px; color: #1e293b; }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+    transition: 0.3s;
+  }
+  .upload-btn {
+    padding: 14px 20px;
+    background: linear-gradient(to right, #2563eb, #7c3aed);
+    color: #fff;
+    font-size: 16px;
+    width: 100%;
+  }
+  .upload-btn:hover { opacity: 0.95; }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 18px;
+  }
+  .stat {
+    background: #f9fafb;
+    border-radius: 12px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+    padding: 20px;
+    text-align: center;
+    font-weight: 600;
+  }
+  .image-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 15px; }
+  textarea {
+    width: 100%; padding: 10px; border-radius: 10px;
+    border: 1px solid #d1d5db; resize: none; font-size: 14px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px; border-bottom: 1px solid #e5e7eb; }
+  th { background: #f3f4f6; text-align: left; }
+  .approved { color: #16a34a; font-weight: bold; }
+  .rejected { color: #dc2626; font-weight: bold; }
+  .modified { color: #ea580c; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card header">
+    <div>
+      <h1>AI-Assisted Radiology Collaboration System</h1>
+      <p>Human-in-the-Loop Diagnostic Platform (HTML+JS)</p>
+    </div>
+    <div style="text-align:right">
+      <p><b>Student:</b> CHARAN SAI</p>
+      <p><b>ID:</b> 23WU0102081</p>
+    </div>
+  </div>
+
+  <div class="stats-grid" id="stats"></div>
+
+  <div class="card">
+    <input type="file" id="fileInput" accept="image/*" style="display:none">
+    <button class="upload-btn" onclick="document.getElementById('fileInput').click()">Upload Medical Image</button>
+
+    <div id="processing" style="display:none;text-align:center;padding:40px;font-weight:bold;color:#4b5563">
+      Processing with AI Model...
+    </div>
+
+    <div class="image-grid" id="imageSection" style="display:none;">
+      <div>
+        <h3>Original Image</h3>
+        <img id="originalImage" style="width:100%;border-radius:12px;border:1px solid #d1d5db">
+      </div>
+      <div>
+        <h3>Grad-CAM Heatmap</h3>
+        <canvas id="heatmapCanvas" style="width:100%;border-radius:12px;border:1px solid #d1d5db"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="predictionCard" style="display:none;">
+    <h2>AI Prediction</h2>
+    <p><b>Condition:</b> <span id="condition"></span></p>
+    <p><b>Confidence:</b> <span id="confidence"></span></p>
+    <p><b>Severity:</b> <span id="severity"></span></p>
+    <textarea id="comments" placeholder="Add clinical notes..."></textarea><br><br>
+    <div class="flex" style="gap:12px; display:flex; flex-wrap:wrap;">
+      <button onclick="submitFeedback('approved')" style="background:#16a34a;color:#fff;padding:10px 15px;">Approve</button>
+      <button onclick="submitFeedback('rejected')" style="background:#dc2626;color:#fff;padding:10px 15px;">Reject</button>
+      <button onclick="submitFeedback('modified')" style="background:#ea580c;color:#fff;padding:10px 15px;">Modify</button>
+    </div>
+    <p id="feedbackMsg" style="margin-top:12px;font-weight:bold;color:#2563eb;"></p>
+  </div>
+
+  <div class="card" id="logCard" style="display:none;">
+    <h2>Recent Feedback Log</h2>
+    <table id="logTable">
+      <thead>
+        <tr><th>Time</th><th>Prediction</th><th>Confidence</th><th>Decision</th><th>Comments</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let stats = {totalCases:247, approved:198, rejected:34, modified:15, accuracy:89.2, avgTime:3.4, falsePositiveRate:8.3};
+let currentPrediction=null, log=[];
+
+function renderStats(){
+  const el=document.getElementById('stats');
+  el.innerHTML=``;
+  const statArr=[
+    {title:'Total Cases',value:stats.totalCases,color:'#1f2937'},
+    {title:'AI Accuracy',value:stats.accuracy+'%',color:'#16a34a'},
+    {title:'Avg Time (min)',value:stats.avgTime,color:'#7c3aed'},
+    {title:'False Positive',value:stats.falsePositiveRate+'%',color:'#ea580c'}
+  ];
+  statArr.forEach(s=>{
+    el.innerHTML+=`<div class="stat"><p>${s.title}</p><h2 style="color:${s.color}">${s.value}</h2></div>`;
+  });
+}
+renderStats();
+
+document.getElementById('fileInput').addEventListener('change',e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const img=new Image();
+    img.onload=()=>processImage(img);
+    img.src=ev.target.result;
+    document.getElementById('originalImage').src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+function processImage(img){
+  document.getElementById('processing').style.display='block';
+  document.getElementById('imageSection').style.display='none';
+  document.getElementById('predictionCard').style.display='none';
+
+  setTimeout(()=>{
+    const conds=[
+      {name:'Pneumonia',prob:Math.random()*0.3+0.7,severity:'High',regions:[[80,80,200,160]]},
+      {name:'Cardiomegaly',prob:Math.random()*0.3+0.4,severity:'Medium',regions:[[120,100,180,150]]},
+      {name:'Nodule',prob:Math.random()*0.3+0.5,severity:'Medium',regions:[[150,60,220,120]]},
+      {name:'Normal',prob:Math.random()*0.1+0.1,severity:'N/A',regions:[]}
+    ];
+    currentPrediction=conds[Math.floor(Math.random()*conds.length)];
+    drawHeatmap(img,currentPrediction.regions);
+    document.getElementById('processing').style.display='none';
+    document.getElementById('imageSection').style.display='grid';
+    document.getElementById('predictionCard').style.display='block';
+    document.getElementById('condition').textContent=currentPrediction.name;
+    document.getElementById('confidence').textContent=(currentPrediction.prob*100).toFixed(1)+'%';
+    document.getElementById('severity').textContent=currentPrediction.severity;
+  },1500);
+}
+
+function drawHeatmap(img,regions){
+  const canvas=document.getElementById('heatmapCanvas');
+  const ctx=canvas.getContext('2d');
+  canvas.width=img.width; canvas.height=img.height;
+  ctx.drawImage(img,0,0);
+  regions.forEach(([x1,y1,x2,y2])=>{
+    const grad=ctx.createRadialGradient((x1+x2)/2,(y1+y2)/2,10,(x1+x2)/2,(y1+y2)/2,Math.max(x2-x1,y2-y1));
+    grad.addColorStop(0,'rgba(255,0,0,0.6)');
+    grad.addColorStop(1,'rgba(255,255,0,0.1)');
+    ctx.fillStyle=grad; ctx.fillRect(x1,y1,x2-x1,y2-y1);
+    ctx.strokeStyle='red'; ctx.lineWidth=2; ctx.strokeRect(x1,y1,x2-x1,y2-y1);
+  });
+}
+
+function submitFeedback(decision){
+  const comments=document.getElementById('comments').value;
+  const entry={time:new Date().toLocaleString(),prediction:currentPrediction.name,confidence:(currentPrediction.prob*100).toFixed(1)+'%',decision,comments};
+  log.unshift(entry);
+  if(log.length>10)log.pop();
+  document.getElementById('logCard').style.display='block';
+  renderLog();
+
+  stats.totalCases++;
+  if(decision==='approved')stats.approved++;
+  else if(decision==='rejected')stats.rejected++;
+  else stats.modified++;
+  stats.accuracy=((stats.approved/stats.totalCases)*100).toFixed(1);
+  renderStats();
+  document.getElementById('feedbackMsg').textContent=`Feedback Recorded: ${decision.toUpperCase()}`;
+}
+
+function renderLog(){
+  const tbody=document.querySelector('#logTable tbody');
+  tbody.innerHTML='';
+  log.forEach(row=>{
+    tbody.innerHTML+=`<tr>
+      <td>${row.time}</td><td>${row.prediction}</td><td>${row.confidence}</td>
+      <td class="${row.decision}">${row.decision.toUpperCase()}</td>
+      <td>${row.comments||'No comments'}</td>
+    </tr>`;
+  });
+}
+</script>
+</body>
+</html>
